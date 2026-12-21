@@ -77,11 +77,16 @@
       }
     }
     scanNow();
-    setInterval(() => {
-      secLeft -= 1;
-      if (secLeft <= 0) scanNow();
-      else document.getElementById("timer").textContent = `Next: ${secLeft}s`;
-    }, 1000);
-  </script>
+    function updateCandleCountdown() {
+  const now = new Date();
+  const remaining = 60 - now.getSeconds();
+  const el = document.getElementById("timer");
+  if (el) el.textContent = `Next: ${remaining}s`;
+  if (remaining === 60) scanNow();
+}
+
+updateCandleCountdown();
+setInterval(updateCandleCountdown, 1000);
+/<script>
 </body>
 </html>
