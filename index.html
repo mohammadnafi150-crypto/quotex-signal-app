@@ -45,11 +45,11 @@
       return "dir-wait";
     }
     async function scanNow() {
-      const btn = document.getElementById("scanBtn");
-      btn.disabled = true;
-      btn.textContent = "SCANNING...";
-      try {
-        const res = await fetch("/api/scan");
+  const btn = document.getElementById("scanBtn");
+  btn.disabled = true;
+  btn.textContent = "SCANNING...";
+  try {
+    const res = await fetch("/api/scan");
         const data = await res.json();
         const top = data.topSignal;
         document.getElementById("hero").innerHTML = `
@@ -73,7 +73,6 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "SCAN NOW";
-        secLeft = 60;
       }
     }
     scanNow();
