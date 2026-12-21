@@ -3,89 +3,197 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Real Market 1m Signals</title>
+  <title>REAL MARKET 1M</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1118; color: #e6edf3; padding: 16px; }
-    .wrap { max-width: 520px; margin: 0 auto; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #132a22; color: #34d399; }
-    .hero { background: #111b26; border: 1px solid #1f3b4d; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
-    .dir-call { color: #22c55e; font-size: 28px; font-weight: 800; }
-    .dir-put { color: #ef4444; font-size: 28px; font-weight: 800; }
-    .dir-wait { color: #f59e0b; font-size: 28px; font-weight: 800; }
-    button { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #10b981; color: #062118; font-weight: 800; font-size: 15px; cursor: pointer; margin-bottom: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-    .card { background: #111b26; border: 1px solid #22303c; border-radius: 12px; padding: 10px; font-size: 12px; }
-    .log { background: #111b26; border: 1px solid #22303c; border-radius: 12px; padding: 12px; font-size: 12px; }
-    .log-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #1b2733; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f17;
+      color: #e6edf3;
+      padding: 16px;
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    button {
+      background: #16a34a;
+      color: #fff;
+      border: 0;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .muted { color: #94a3b8; font-size: 13px; }
+    .box {
+      background: #131a26;
+      border: 1px solid #243044;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: #0e141f;
+      border: 1px solid #1f2b3d;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .dir-call { color: #22c55e; font-weight: 700; }
+    .dir-put { color: #ef4444; font-weight: 700; }
+    .dir-wait { color: #eab308; font-weight: 700; }
+    .log-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #1e293b;
+      font-size: 13px;
+    }
     .log-row:last-child { border-bottom: 0; }
-    .muted { color: #8b9bb0; font-size: 12px; }
+    .err { color: #f87171; font-weight: 600; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top-bar">
+  <div class="top">
+    <div>
       <strong>REAL MARKET 1M</strong>
-      <span class="badge" id="timer">Next: 60s</span>
+      <div class="muted" id="clock">Local: --:--:--</div>
     </div>
-    <div class="hero" id="hero">Loading...</div>
-    <button id="scanBtn" onclick="scanNow()">SCAN NOW</button>
-    <div class="grid" id="pairsGrid"></div>
-    <div class="log">
-      <div style="margin-bottom:6px;font-weight:700;">Session Log</div>
-      <div id="logList" class="muted">No scans yet</div>
+    <div class="controls">
+      <span class="muted" id="timer">Next: --s</span>
+      <button id="scanBtn" type="button" onclick="scanNow()">SCAN NOW</button>
     </div>
   </div>
+
+  <div class="box" id="hero">Loading...</div>
+
+  <div class="box">
+    <div class="muted" style="margin-bottom: 8px;">PAIRS</div>
+    <div class="grid" id="pairsGrid">Loading...</div>
+  </div>
+
+  <div class="box">
+    <div class="muted" style="margin-bottom: 8px;">Session Log</div>
+    <div id="logList" class="muted">No scans yet</div>
+  </div>
+
   <script>
     const logs = [];
-    let secLeft = 60;
+    let lastAutoMinuteKey = "";
+
     function dirClass(dir) {
-      if (dir.includes("CALL")) return "dir-call";
-      if (dir.includes("PUT")) return "dir-put";
+      const d = String(dir || "").toUpperCase();
+      if (d.includes("CALL")) return "dir-call";
+      if (d.includes("PUT")) return "dir-put";
       return "dir-wait";
     }
+
+    function formatLocalTime(dateObj) {
+      return dateObj.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+    }
+
+    function renderError(msg) {
+      document.getElementById("hero").innerHTML =
+        `<div class="err">Scan failed: ${msg}</div>`;
+      document.getElementById("pairsGrid").innerHTML =
+        `<div class="muted">No pair data</div>`;
+    }
+
     async function scanNow() {
-  const btn = document.getElementById("scanBtn");
-  btn.disabled = true;
-  btn.textContent = "SCANNING...";
-  try {
-    const res = await fetch("/api/scan");
+      const btn = document.getElementById("scanBtn");
+      btn.disabled = true;
+      btn.textContent = "SCANNING...";
+
+      try {
+        const res = await fetch("/api/scan", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
         const data = await res.json();
-        const top = data.topSignal;
+        const top = data.topSignal || {};
+        const pairs = Array.isArray(data.pairs) ? data.pairs : [];
+
         document.getElementById("hero").innerHTML = `
-          <div class="muted">TOP PAIR: ${top.pair} • Expiry ${top.expiry} • ${top.updatedAt}</div>
-          <div class="${dirClass(top.direction)}" style="margin:6px 0;">${top.direction}</div>
-          <div>Score: <strong>${top.score}/4</strong> (${top.strength}) • Price: ${top.price}</div>
-          <div class="muted" style="margin-top:6px;">RSI(9): ${top.rsi} | Stoch: ${top.stoch} | ${top.reasons.join(", ") || "No strong filter"}</div>
+          <div class="muted">TOP PAIR: ${top.pair || "N/A"}</div>
+          <div class="${dirClass(top.direction)}" style="font-size:20px;margin:4px 0;">
+            ${top.direction || "WAIT"}
+          </div>
+          <div>Score: <strong>${top.score ?? 0}</strong>/4</div>
+          <div class="muted" style="margin-top:6px;">
+            Updated: ${top.updatedAt || formatLocalTime(new Date())} | Price: ${top.price ?? "-"}
+          </div>
         `;
-        document.getElementById("pairsGrid").innerHTML = data.pairs.map(p => `
-          <div class="card">
-            <strong>${p.pair}</strong><br/>
-            <span class="${dirClass(p.direction)}" style="font-size:13px;">${p.direction}</span><br/>
-            <span class="muted">${p.score}/4 • ${p.strength}</span>
+
+        document.getElementById("pairsGrid").innerHTML = pairs.length
+          ? pairs.map(p => `
+              <div class="card">
+                <strong>${p.pair || "N/A"}</strong><br/>
+                <span class="${dirClass(p.direction)}">${p.direction || "WAIT"}</span><br/>
+                <span class="muted">${p.score ?? 0}/4 • ${p.price ?? "-"}</span>
+              </div>
+            `).join("")
+          : `<div class="muted">No pairs returned</div>`;
+
+        const timeLabel = top.updatedAt || formatLocalTime(new Date());
+        logs.unshift({
+          time: timeLabel,
+          pair: top.pair || "N/A",
+          dir: top.direction || "WAIT"
+        });
+        if (logs.length > 8) logs.pop();
+
+        document.getElementById("logList").innerHTML = logs.map(l => `
+          <div class="log-row">
+            <span>${l.time} — <strong>${l.pair}</strong></span>
+            <span class="${dirClass(l.dir)}">${l.dir}</span>
           </div>
         `).join("");
-        logs.unshift({ time: top.updatedAt, pair: top.pair, dir: top.direction, score: top.score });
-        if (logs.length > 8) logs.pop();
-        document.getElementById("logList").innerHTML = logs.map(l => `
-          <div class="log-row"><span>${l.time} • ${l.pair}</span><strong>${l.dir} (${l.score}/4)</strong></div>
-        `).join("");
+      } catch (err) {
+        renderError(err && err.message ? err.message : "Network/Parse error");
       } finally {
         btn.disabled = false;
         btn.textContent = "SCAN NOW";
       }
     }
-    scanNow();
-    function updateCandleCountdown() {
-  const now = new Date();
-  const remaining = 60 - now.getSeconds();
-  const el = document.getElementById("timer");
-  if (el) el.textContent = `Next: ${remaining}s`;
-  if (remaining === 60) scanNow();
-}
 
-updateCandleCountdown();
-setInterval(updateCandleCountdown, 1000);
-/<script>
+    function updateCandleCountdown() {
+      const now = new Date();
+      const sec = now.getSeconds();
+      const remaining = sec === 0 ? 60 : 60 - sec;
+
+      const clockEl = document.getElementById("clock");
+      if (clockEl) clockEl.textContent = `Local: ${formatLocalTime(now)}`;
+
+      const timerEl = document.getElementById("timer");
+      if (timerEl) timerEl.textContent = `Next: ${remaining}s`;
+
+      const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
+      if (sec === 0 && lastAutoMinuteKey !== minuteKey) {
+        lastAutoMinuteKey = minuteKey;
+        scanNow();
+      }
+    }
+
+    scanNow();
+    updateCandleCountdown();
+    setInterval(updateCandleCountdown, 1000);
+  </script>
 </body>
 </html>
