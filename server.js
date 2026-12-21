@@ -184,7 +184,7 @@ app.get("/api/scan", (req, res) => {
     serverTime: new Date().toISOString()
   });
 });
-res.sendFile(path.join(__dirname, 'index.html'));
+
 app.listen(PORT, () => {
   console.log(`Signal app running on http://localhost:${PORT}`);
 });
